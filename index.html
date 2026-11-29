@@ -556,21 +556,79 @@ function toggleCatalog() {
 window.toggleCatalog = toggleCatalog;
 
 async function publishCurrentMap() {
+  if (blocks.length === 0) {
+    alert('Сначала построй хотя бы один блок!');
+    return;
+  }
+
   const titleInput = document.getElementById('newGameTitle');
-  const title = titleInput.value.trim() || 'Паркур без названия';
+  const title = titleInput.value.trim() || 'Chill Obby & Chat';
 
-  await fetch(`${DB_URL}/maps.json`, {
-    method: 'POST',
-    body: JSON.stringify({
-      title,
-      blocks: getMapData(),
-      createdAt: Date.now()
-    })
-  });
+  try {
+    const res = await fetch(`${DB_URL}/games.json`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        author: 'Игрок',
+        blocks: getMapData(),
+        createdAt: Date.now()
+      })
+    });
 
-  titleInput.value = '';
-  loadCommunityMaps();
+    if (!res.ok) throw new Error('Ошибка сервера: ' + res.status);
+
+    titleInput.value = '';
+    alert('✅ Плейс успешно опубликован!');
+    loadCommunityMaps();
+  } catch (err) {
+    alert('❌ Ошибка публикации. Проверь интернет или правила Firebase.');
+    console.error(err);
+  }
 }
+window.publishCurrentMap = publishCurrentMap;
+
+async function loadCommunityMaps() {
+  const list = document.getElementById('gamesList');
+  list.innerHTML = 'Загрузка...';
+
+  try {
+    const res = await fetch(`${DB_URL}/games.json`);
+    const data = await res.json();
+    list.innerHTML = '';
+
+    if (!data) {
+      list.innerHTML = 'Пока нет опубликованных карт.';
+      return;
+    }
+
+    Object.values(data).reverse().forEach(item => {
+      if (!item) return;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:8px 12px;border-radius:8px;';
+
+      const label = document.createElement('span');
+      label.innerHTML = '🎮 <b></b> ';
+      label.querySelector('b').textContent = item.title || 'Без названия';
+      label.append(`(${(item.blocks || []).length} бл.)`);
+
+      const playBtn = document.createElement('button');
+      playBtn.className = 'btn play';
+      playBtn.textContent = 'Играть';
+      playBtn.onclick = () => {
+        loadMapData(item.blocks);
+        toggleCatalog();
+        if (!isPlayMode) toggleMode();
+      };
+
+      row.appendChild(label);
+      row.appendChild(playBtn);
+      list.appendChild(row);
+    });
+  } catch (err) {
+    list.innerHTML = 'Ошибка загрузки карт.';
+  }
+}
+
 window.publishCurrentMap = publishCurrentMap;
 
 async function loadCommunityMaps() {
