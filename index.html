@@ -151,12 +151,7 @@
 <!-- ИСПРАВЛЕННОЕ ПОДКЛЮЧЕНИЕ THREE.JS -->
 <script src="three.min.js"></script>
 <script>
-  if (typeof THREE === "undefined") {
-    const fallback = document.createElement("script");
-    fallback.src = "three.min.js";
-    document.head.appendChild(fallback);
-  }
-
+  
   if (window.innerWidth <= 900 || 'ontouchstart' in window) {
     document.getElementById("toolbar").classList.add("collapsed");
   }
@@ -737,4 +732,7 @@ function animate() {
 }
 
 animate();
+</script>
+</body>
+</html>
 
