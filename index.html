@@ -95,6 +95,7 @@
     <button id="t-jump" class="btn" onclick="selectTool('jump')">🟩 Батут</button>
     <button id="t-win" class="btn" onclick="selectTool('win')">🟨 Финиш</button>
     <button id="t-del" class="btn" onclick="selectTool('del')">🗑️ Удалить</button>
+    <button id="t-rot" class="btn" onclick="selectTool('rot')">🔄 Повернуть</button>
     <button class="btn" style="background:#8b5cf6;" onclick="toggleCatalog()">🌐 Игры</button>
     <button class="btn" style="background:#059669;" onclick="hostOnlineRoom()">📡 Комната</button>
     <button class="btn" style="background:#2563eb;" onclick="joinOnlineRoom()">🔗 Войти</button>
@@ -231,12 +232,55 @@ let camYaw = 0, camPitch = 0.45, isRotating = false, prevX = 0, prevY = 0;
 
 window.addEventListener('contextmenu', e => e.preventDefault());
 
-renderer.domElement.addEventListener('mousedown', e => {
-  if (e.button === 2 || isPlayMode) {
-    isRotating = true;
-    prevX = e.clientX;
-    prevY = e.clientY;
-  }
+renderer.domElement.addEventListener('pointerdown', e => {
+    if (isPlayMode || e.button !== 0) return;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects([baseplate, ...blocks], false);
+    if (!hits.length) return;
+
+    const hit = hits[0];
+
+    // Удаление блока
+    if (currentTool === 'delete' || currentTool === 'del') {
+        if (hit.object.userData.isBlock) {
+            scene.remove(hit.object);
+            const idx = blocks.indexOf(hit.object);
+            if (idx > -1) blocks.splice(idx, 1);
+        }
+        return;
+    }
+
+    // Поворот блока на 45 градусов по клику
+    if (currentTool === 'rot') {
+        if (hit.object.userData.isBlock) {
+            hit.object.rotation.y += Math.PI / 4;
+        }
+        return;
+    }
+
+    const sx = Math.max(0.5, parseFloat(document.getElementById('sizeX').value) || 1);
+    const sy = Math.max(0.5, parseFloat(document.getElementById('sizeY').value) || 1);
+    const sz = Math.max(0.5, parseFloat(document.getElementById('sizeZ').value) || 1);
+
+    const pos = hit.point.clone().add(hit.face.normal.clone().multiplyScalar(0.5));
+    const placeX = Math.round(pos.x);
+    const placeZ = Math.round(pos.z);
+    const placeY = Math.max(sy / 2, Math.floor(hit.point.y + hit.face.normal.y * 0.01) + sy / 2);
+
+    addBlockAt(placeX, placeY, placeZ, currentTool, sx, sy, sz, 0);
+});
+
+// Горячая клавиша R на ПК — поворачивает последний поставленный блок на 45°
+window.addEventListener('keydown', e => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if (e.code === 'KeyR' && !isPlayMode && blocks.length > 0) {
+        blocks[blocks.length - 1].rotation.y += Math.PI / 4;
+    }
 });
 
 window.addEventListener('mouseup', () => isRotating = false);
@@ -398,11 +442,12 @@ function selectTool(tool) {
 window.selectTool = selectTool;
 
 
-function addBlockAt(x, y, z, type = 'block', sx = 1, sy = 1, sz = 1) {
+function addBlockAt(x, y, z, type = 'block', sx = 1, sy = 1, sz = 1, ry = 0) {
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     const mat = new THREE.MeshStandardMaterial({ color: BLOCK_COLORS[type] || 0x0284c7 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
+    mesh.rotation.y = ry;
     mesh.userData = { isBlock: true, type, sx, sy, sz };
 
     const edges = new THREE.LineSegments(
@@ -414,52 +459,22 @@ function addBlockAt(x, y, z, type = 'block', sx = 1, sy = 1, sz = 1) {
     blocks.push(mesh);
 }
 
-function clearMap() {
-    blocks.forEach(b => scene.remove(b));
-    blocks.length = 0;
+function getMapData() {
+    return blocks.map(b => ({
+        x: b.position.x,
+        y: b.position.y,
+        z: b.position.z,
+        t: b.userData.type,
+        sx: b.userData.sx || 1,
+        sy: b.userData.sy || 1,
+        sz: b.userData.sz || 1,
+        ry: +b.rotation.y.toFixed(3)
+    }));
 }
-
-const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
-
-renderer.domElement.addEventListener('pointerdown', e => {
-    if (isPlayMode || e.button !== 0) return;
-
-    const rect = renderer.domElement.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-    raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObjects([baseplate, ...blocks], false);
-    if (!hits.length) return;
-
-    const hit = hits[0];
-
-    if (currentTool === 'delete' || currentTool === 'del') {
-        if (hit.object.userData.isBlock) {
-            scene.remove(hit.object);
-            const idx = blocks.indexOf(hit.object);
-            if (idx > -1) blocks.splice(idx, 1);
-        }
-        return;
-    }
-
-    const sx = Math.max(0.5, parseFloat(document.getElementById('sizeX').value) || 1);
-    const sy = Math.max(0.5, parseFloat(document.getElementById('sizeY').value) || 1);
-    const sz = Math.max(0.5, parseFloat(document.getElementById('sizeZ').value) || 1);
-
-    const pos = hit.point.clone().add(hit.face.normal.clone().multiplyScalar(0.5));
-    const placeX = Math.round(pos.x);
-    const placeZ = Math.round(pos.z);
-    const placeY = Math.max(sy / 2, Math.floor(hit.point.y + hit.face.normal.y * 0.01) + sy / 2);
-
-    addBlockAt(placeX, placeY, placeZ, currentTool, sx, sy, sz);
-});
-
 
 function loadMapData(arr) {
     clearMap();
-    (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t, d.sx || 1, d.sy || 1, d.sz || 1));
+    (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t, d.sx || 1, d.sy || 1, d.sz || 1, d.ry || 0));
 }
 
 
@@ -719,16 +734,23 @@ function animate() {
     velY = 0;
     onGround = true;
   }
-  for (const b of blocks) {
+   for (const b of blocks) {
     const sx = b.userData.sx || 1;
     const sy = b.userData.sy || 1;
     const sz = b.userData.sz || 1;
 
-    // Границы блока с учётом его ширины и длины + небольшой запас для ног игрока (0.25)
+    // Переводим позицию игрока в систему координат повёрнутого блока
+    const dx = player.position.x - b.position.x;
+    const dz = player.position.z - b.position.z;
+    const cos = Math.cos(-b.rotation.y);
+    const sin = Math.sin(-b.rotation.y);
+    const localX = dx * cos - dz * sin;
+    const localZ = dx * sin + dz * cos;
+
     const halfX = sx / 2 + 0.25;
     const halfZ = sz / 2 + 0.25;
 
-    if (Math.abs(player.position.x - b.position.x) < halfX && Math.abs(player.position.z - b.position.z) < halfZ) {
+    if (Math.abs(localX) < halfX && Math.abs(localZ) < halfZ) {
       const top = b.position.y + sy / 2;
       if (player.position.y <= top && player.position.y >= top - 0.45 && velY <= 0) {
         if (b.userData.type === "lava") {
