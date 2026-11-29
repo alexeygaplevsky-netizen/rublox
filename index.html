@@ -768,7 +768,7 @@ async function syncNetwork() {
 
     const other = active.find(([id]) => id !== myPlayerId);
     if (other) {
-      const pData = other.at(1);
+      const pData = other;
       friendAvatar.visible = true;
 
       if (pData.shirt) friendAvatar.userData.torso.material.color.set(pData.shirt);
@@ -793,7 +793,7 @@ async function syncNetwork() {
     const chatData = await cRes.json();
     if (chatData) {
       const entries = Object.entries(chatData).slice(-15);
-      const newestKey = entries.length ? entries.at(-1).at(0) : "";
+      const newestKey = entries.length ? entries[entries.length - 1] : "";
 
       if (newestKey !== lastChatKey) {
         lastChatKey = newestKey;
@@ -816,7 +816,6 @@ async function syncNetwork() {
 
 syncNetwork();
 
-// --- АНИМАЦИЯ И ФИЗИКА ---
 function animateAvatar(avatar, isMoving, isGrounded) {
   const { legL, legR, armL, armR } = avatar.userData;
   if (!legL || !legR || !armL || !armR) return;
@@ -958,5 +957,6 @@ animate();
 </script>
 </body>
 </html>
+
 
 
