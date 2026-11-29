@@ -232,6 +232,9 @@ let camYaw = 0, camPitch = 0.45, isRotating = false, prevX = 0, prevY = 0;
 
 window.addEventListener('contextmenu', e => e.preventDefault());
 
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
 renderer.domElement.addEventListener('pointerdown', e => {
     if (isPlayMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
 
