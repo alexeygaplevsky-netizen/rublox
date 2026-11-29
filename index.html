@@ -95,6 +95,7 @@
     <button id="t-jump" class="btn" onclick="selectTool('jump')">🟩 Батут</button>
     <button id="t-win" class="btn" onclick="selectTool('win')">🟨 Финиш</button>
     <button id="t-del" class="btn" onclick="selectTool('del')">🗑️ Удалить</button>
+    <button class="btn" onclick="undoLastBlock()">↩️ Отменить</button>
     <button id="t-rot" class="btn" onclick="selectTool('rot')">🔄 Повернуть</button>
     <button class="btn" style="background:#8b5cf6;" onclick="toggleCatalog()">🌐 Игры</button>
     <button class="btn" style="background:#059669;" onclick="hostOnlineRoom()">📡 Комната</button>
@@ -451,15 +452,28 @@ function addBlockAt(x, y, z, type = 'block', sx = 1, sy = 1, sz = 1, ry = 0) {
   mesh.add(edges);
   scene.add(mesh);
   blocks.push(mesh);
+  localStorage.setItem('rublox_autosave', JSON.stringify(getMapData()));
 }
 
-function clearMap() {
+function clearMap(askConfirm = true) {
+  if (askConfirm && blocks.length > 0) {
+    if (!confirm('⚠️ Точно удалить ВСЕ блоки с карты?')) return;
+    localStorage.setItem('rublox_autosave', JSON.stringify(getMapData()));
+  }
   for (const b of blocks) {
     scene.remove(b);
   }
   blocks.length = 0;
 }
 window.clearMap = clearMap;
+function undoLastBlock() {
+  if (blocks.length === 0) return;
+  const last = blocks.pop();
+  scene.remove(last);
+}
+window.undoLastBlock = undoLastBlock;
+
+
 
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
@@ -531,6 +545,19 @@ function loadMapData(arr) {
   clearMap();
   (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t, d.sx || 1, d.sy || 1, d.sz || 1, d.ry || 0));
 }
+  for (const b of blocks) {
+    scene.remove(b);
+  }
+  blocks.length = 0;
+}
+window.clearMap = clearMap;
+
+function undoLastBlock() {
+  if (blocks.length === 0) return;
+  const last = blocks.pop();
+  scene.remove(last);
+}
+window.undoLastBlock = undoLastBlock;
 
 function shareMapCode() {
   prompt('Скопируй код своей карты:', JSON.stringify(getMapData()));
