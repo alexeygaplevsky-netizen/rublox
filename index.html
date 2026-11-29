@@ -231,6 +231,11 @@ for (let i = 0; i < 12; i++) {
 let camYaw = 0, camPitch = 0.45, isRotating = false, prevX = 0, prevY = 0;
 
 window.addEventListener('contextmenu', e => e.preventDefault());
+function clearMap() {
+    blocks.forEach(b => scene.remove(b));
+    blocks.length = 0;
+}
+window.clearMap = clearMap;
 
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
