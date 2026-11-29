@@ -274,23 +274,31 @@ function createAvatar(shirtHex = '#0284c7', pantsHex = '#16a34a') {
   );
   torso.position.y = 0.95;
 
-  const legs = new THREE.Mesh(
-    new THREE.BoxGeometry(0.76, 0.75, 0.38),
-    new THREE.MeshStandardMaterial({ color: pantsHex })
-  );
-  legs.position.y = 0.375;
+  // Создаём отдельные левую и правую ногу с центром вращения в бедре
+  const legGeo = new THREE.BoxGeometry(0.36, 0.75, 0.38);
+  legGeo.translate(0, -0.375, 0); // Смещаем геометрию вниз, чтобы вращалась от верха
+  const legMat = new THREE.MeshStandardMaterial({ color: pantsHex });
 
-  const armL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.3, 0.8, 0.3),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15 })
-  );
-  armL.position.set(-0.58, 0.95, 0);
+  const legL = new THREE.Mesh(legGeo, legMat);
+  legL.position.set(-0.2, 0.75, 0);
 
-  const armR = armL.clone();
-  armR.position.x = 0.58;
+  const legR = new THREE.Mesh(legGeo, legMat);
+  legR.position.set(0.2, 0.75, 0);
 
-  group.add(head, torso, legs, armL, armR);
-  group.userData = { torso, legs };
+  // Создаём руки с центром вращения в плече
+  const armGeo = new THREE.BoxGeometry(0.3, 0.8, 0.3);
+  armGeo.translate(0, -0.35, 0); // Смещаем вниз от плечевого сустава
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+
+  const armL = new THREE.Mesh(armGeo, armMat);
+  armL.position.set(-0.58, 1.3, 0);
+
+  const armR = new THREE.Mesh(armGeo, armMat);
+  armR.position.set(0.58, 1.3, 0);
+
+  group.add(head, torso, legL, legR, armL, armR);
+  // Сохраняем обе ноги в массив legs, чтобы смена цвета штанов работала как раньше
+  group.userData = { torso, legs: [legL, legR], legL, legR, armL, armR };
   return group;
 }
 
@@ -306,8 +314,11 @@ function updateSkinColor() {
   const shirtInput = document.getElementById('shirtColor');
   const pantsInput = document.getElementById('pantsColor');
   if (shirtInput) player.userData.torso.material.color.set(shirtInput.value);
-  if (pantsInput) player.userData.legs.material.color.set(pantsInput.value);
+  if (pantsInput) {
+    player.userData.legs.forEach(leg => leg.material.color.set(pantsInput.value));
+  }
 }
+
 
 const keys = {};
 
@@ -600,7 +611,9 @@ async function syncNetwork() {
       friendAvatar.visible = true;
 
       if (pData.shirt) friendAvatar.userData.torso.material.color.set(pData.shirt);
-      if (pData.pants) friendAvatar.userData.legs.material.color.set(pData.pants);
+      if (pData.pants) {
+        friendAvatar.userData.legs.forEach(leg => leg.material.color.set(pData.pants));
+      }
 
       if (friendAvatar.userData.targetX === undefined) {
         friendAvatar.position.set(pData.x, pData.y, pData.z);
@@ -613,7 +626,7 @@ async function syncNetwork() {
       friendAvatar.userData.targetRy = pData.ry;
     } else {
       friendAvatar.visible = false;
-      friendAvatar.userData.targetX = undefined; // Сброс для корректного телепорта при новом входе
+      friendAvatar.userData.targetX = undefined;
     }
 
     // 3. Обновление чата по ключу последнего сообщения
@@ -637,7 +650,6 @@ async function syncNetwork() {
   } catch (e) {
     console.warn("Ошибка синхронизации:", e);
   } finally {
-    // Запуск следующего цикла только после завершения текущего
     setTimeout(syncNetwork, 350);
   }
 }
@@ -717,6 +729,17 @@ function animate() {
     friendAvatar.position.y += (friendAvatar.userData.targetY - friendAvatar.position.y) * 0.2;
     friendAvatar.position.z += (friendAvatar.userData.targetZ - friendAvatar.position.z) * 0.2;
     friendAvatar.rotation.y += (friendAvatar.userData.targetRy - friendAvatar.rotation.y) * 0.2;
+  }
+  // Анимация своего персонажа
+  animateAvatar(player, Boolean(moveX || moveZ), onGround);
+
+  // Анимация друга в мультиплеере (если он двигается)
+  if (friendAvatar.visible && friendAvatar.userData.targetX !== undefined) {
+    const friendDist = Math.hypot(
+      friendAvatar.userData.targetX - friendAvatar.position.x,
+      friendAvatar.userData.targetZ - friendAvatar.position.z
+    );
+    animateAvatar(friendAvatar, friendDist > 0.02, true);
   }
 
   // Позиционирование камеры
