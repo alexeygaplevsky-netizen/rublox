@@ -382,6 +382,8 @@ function selectTool(tool) {
     const el = document.getElementById('t-' + tool);
     if (el) el.classList.add('active');
 }
+window.selectTool = selectTool;
+
 
 function addBlockAt(x, y, z, type = 'block') {
     const geo = new THREE.BoxGeometry(1, 1, 1);
