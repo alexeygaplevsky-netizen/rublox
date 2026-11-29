@@ -545,13 +545,7 @@ function loadMapData(arr) {
   clearMap();
   (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t, d.sx || 1, d.sy || 1, d.sz || 1, d.ry || 0));
 }
-  for (const b of blocks) {
-    scene.remove(b);
-  }
-  blocks.length = 0;
-}
-window.clearMap = clearMap;
-
+  
 function undoLastBlock() {
   if (blocks.length === 0) return;
   const last = blocks.pop();
