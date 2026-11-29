@@ -233,12 +233,10 @@ let camYaw = 0, camPitch = 0.45, isRotating = false, prevX = 0, prevY = 0;
 window.addEventListener('contextmenu', e => e.preventDefault());
 
 renderer.domElement.addEventListener('pointerdown', e => {
-    // Разрешаем клик левой кнопкой мыши (0) ИЛИ любое касание пальцем (touch/pen)
     if (isPlayMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
 
     const rect = renderer.domElement.getBoundingClientRect();
     
-    // Учитываем принудительный поворот экрана на 90° (force-landscape) на телефоне
     if (document.body.classList.contains('force-landscape')) {
         mouse.x = ((e.clientY - rect.top) / rect.height) * 2 - 1;
         mouse.y = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -251,8 +249,8 @@ renderer.domElement.addEventListener('pointerdown', e => {
     const hits = raycaster.intersectObjects([baseplate, ...blocks], false);
     if (!hits.length) return;
 
-    // Обязательно берём первый попавшийся объект [0]
-    const hit = hits[0];
+    // Исправлено: берём именно первый элемент через .at(0)
+    const hit = hits.at(0);
 
     // 1. Удаление блока
     if (currentTool === 'delete' || currentTool === 'del') {
@@ -293,7 +291,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 window.addEventListener('keydown', e => {
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
     if (e.code === 'KeyR' && !isPlayMode && blocks.length > 0) {
-        blocks[blocks.length - 1].rotation.y += Math.PI / 4;
+        blocks.at(-1).rotation.y += Math.PI / 4;
     }
 });
 
