@@ -656,6 +656,33 @@ async function syncNetwork() {
 
 // Старт сетевого цикла
 syncNetwork();
+function animateAvatar(avatar, isMoving, isGrounded) {
+  const { legL, legR, armL, armR } = avatar.userData;
+  if (!legL || !legR || !armL || !armR) return; // Защита на случай старой модели
+
+  if (!isGrounded) {
+    // Поза в прыжке (руки вверх, как в Roblox)
+    armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, -2.8, 0.2);
+    armR.rotation.x = THREE.MathUtils.lerp(armR.rotation.x, -2.8, 0.2);
+    legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, 0.3, 0.2);
+    legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, -0.3, 0.2);
+  } else if (isMoving) {
+    // Размахивание при беге
+    const swing = Math.sin(performance.now() * 0.012) * 0.85;
+    legL.rotation.x = swing;
+    legR.rotation.x = -swing;
+    armL.rotation.x = -swing;
+    armR.rotation.x = swing;
+  } else {
+    // Плавный возврат в стойку
+    legL.rotation.x = THREE.MathUtils.lerp(legL.rotation.x, 0, 0.2);
+    legR.rotation.x = THREE.MathUtils.lerp(legR.rotation.x, 0, 0.2);
+    armL.rotation.x = THREE.MathUtils.lerp(armL.rotation.x, 0, 0.2);
+    armR.rotation.x = THREE.MathUtils.lerp(armR.rotation.x, 0, 0.2);
+  }
+}
+
+function animate() {
 
 function animate() {
   requestAnimationFrame(animate);
