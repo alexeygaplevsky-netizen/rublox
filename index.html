@@ -755,12 +755,11 @@ function animate() {
     velY = 0;
     onGround = true;
   }
-   for (const b of blocks) {
+     for (const b of blocks) {
     const sx = b.userData.sx || 1;
     const sy = b.userData.sy || 1;
     const sz = b.userData.sz || 1;
 
-    // Переводим позицию игрока в систему координат повёрнутого блока
     const dx = player.position.x - b.position.x;
     const dz = player.position.z - b.position.z;
     const cos = Math.cos(-b.rotation.y);
@@ -768,16 +767,22 @@ function animate() {
     const localX = dx * cos - dz * sin;
     const localZ = dx * sin + dz * cos;
 
-    const halfX = sx / 2 + 0.25;
-    const halfZ = sz / 2 + 0.25;
+    const halfX = sx / 2 + 0.35;
+    const halfZ = sz / 2 + 0.35;
+    const top = b.position.y + sy / 2;
+    const bottom = b.position.y - sy / 2;
 
-    if (Math.abs(localX) < halfX && Math.abs(localZ) < halfZ) {
-      const top = b.position.y + sy / 2;
-      if (player.position.y <= top && player.position.y >= top - 0.45 && velY <= 0) {
-        if (b.userData.type === "lava") {
-          respawnPlayer();
-          break;
-        }
+    if (Math.abs(localX) < halfX && Math.abs(localZ) < halfZ &&
+        player.position.y < top && player.position.y + 1.8 > bottom) {
+
+      // 1. Лава убивает сразу при любом касании
+      if (b.userData.type === "lava") {
+        respawnPlayer();
+        break;
+      }
+
+      // 2. Если игрок наступил СВЕРХУ на блок, батут или финиш
+      if (player.position.y >= top - 0.35 && velY <= 0) {
         if (b.userData.type === "jump") {
           velY = 0.42;
           onGround = false;
@@ -795,9 +800,15 @@ function animate() {
         player.position.y = top;
         velY = 0;
         onGround = true;
+      } 
+      // 3. Если заходит СБОКУ (в блок, финиш или батут) — не даём пройти
+      else {
+        player.position.x = oldX;
+        player.position.z = oldZ;
       }
     }
   }
+
 
   if (player.position.y < -15) respawnPlayer();
 
