@@ -101,6 +101,14 @@
     <button class="btn" style="background:#0284c7;" onclick="shareMapCode()">📤 Код</button>
     <button class="btn" style="background:#0284c7;" onclick="importMapCode()">📥 Вставить</button>
     <button class="btn" onclick="clearMap()">🧹 Очистить</button>
+<div class="skin-picker" title="Размер блока (Ширина × Высота × Длина)">
+  <span>📏</span>
+  <input type="number" id="sizeX" value="1" min="0.5" max="20" step="0.5" style="width:36px; color:#fff; background:#0f172a; border:1px solid #475569; border-radius:4px; text-align:center;">
+  <span>×</span>
+  <input type="number" id="sizeY" value="1" min="0.5" max="20" step="0.5" style="width:36px; color:#fff; background:#0f172a; border:1px solid #475569; border-radius:4px; text-align:center;">
+  <span>×</span>
+  <input type="number" id="sizeZ" value="1" min="0.5" max="20" step="0.5" style="width:36px; color:#fff; background:#0f172a; border:1px solid #475569; border-radius:4px; text-align:center;">
+</div>
     <div class="skin-picker">
       <span>👕</span>
       <input type="color" id="shirtColor" value="#0284c7" onchange="updateSkinColor()">
@@ -390,12 +398,12 @@ function selectTool(tool) {
 window.selectTool = selectTool;
 
 
-function addBlockAt(x, y, z, type = 'block') {
-    const geo = new THREE.BoxGeometry(1, 1, 1);
+function addBlockAt(x, y, z, type = 'block', sx = 1, sy = 1, sz = 1) {
+    const geo = new THREE.BoxGeometry(sx, sy, sz);
     const mat = new THREE.MeshStandardMaterial({ color: BLOCK_COLORS[type] || 0x0284c7 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
-    mesh.userData = { isBlock: true, type };
+    mesh.userData = { isBlock: true, type, sx, sy, sz };
 
     const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(geo),
@@ -422,7 +430,6 @@ renderer.domElement.addEventListener('pointerdown', e => {
     mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(mouse, camera);
-    // Передаём false вторым аргументом, чтобы raycaster не цеплялся за дочерние линии граней (edges)
     const hits = raycaster.intersectObjects([baseplate, ...blocks], false);
     if (!hits.length) return;
 
@@ -437,28 +444,24 @@ renderer.domElement.addEventListener('pointerdown', e => {
         return;
     }
 
+    const sx = Math.max(0.5, parseFloat(document.getElementById('sizeX').value) || 1);
+    const sy = Math.max(0.5, parseFloat(document.getElementById('sizeY').value) || 1);
+    const sz = Math.max(0.5, parseFloat(document.getElementById('sizeZ').value) || 1);
+
     const pos = hit.point.clone().add(hit.face.normal.clone().multiplyScalar(0.5));
-    addBlockAt(
-        Math.round(pos.x),
-        Math.max(0.5, Math.floor(pos.y) + 0.5),
-        Math.round(pos.z),
-        currentTool
-    );
+    const placeX = Math.round(pos.x);
+    const placeZ = Math.round(pos.z);
+    const placeY = Math.max(sy / 2, Math.floor(hit.point.y + hit.face.normal.y * 0.01) + sy / 2);
+
+    addBlockAt(placeX, placeY, placeZ, currentTool, sx, sy, sz);
 });
 
-function getMapData() {
-    return blocks.map(b => ({
-        x: b.position.x,
-        y: b.position.y,
-        z: b.position.z,
-        t: b.userData.type
-    }));
-}
 
 function loadMapData(arr) {
     clearMap();
-    (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t));
+    (arr || []).forEach(d => addBlockAt(d.x, d.y, d.z, d.t, d.sx || 1, d.sy || 1, d.sz || 1));
 }
+
 
 function shareMapCode() {
     prompt('Скопируй код своей карты:', JSON.stringify(getMapData()));
@@ -716,12 +719,18 @@ function animate() {
     velY = 0;
     onGround = true;
   }
-
-  // Проверка коллизий с блоками
   for (const b of blocks) {
-    if (Math.abs(player.position.x - b.position.x) < 0.75 && Math.abs(player.position.z - b.position.z) < 0.75) {
-      const top = b.position.y + 0.5;
-      if (player.position.y <= top && player.position.y >= top - 0.4 && velY <= 0) {
+    const sx = b.userData.sx || 1;
+    const sy = b.userData.sy || 1;
+    const sz = b.userData.sz || 1;
+
+    // Границы блока с учётом его ширины и длины + небольшой запас для ног игрока (0.25)
+    const halfX = sx / 2 + 0.25;
+    const halfZ = sz / 2 + 0.25;
+
+    if (Math.abs(player.position.x - b.position.x) < halfX && Math.abs(player.position.z - b.position.z) < halfZ) {
+      const top = b.position.y + sy / 2;
+      if (player.position.y <= top && player.position.y >= top - 0.45 && velY <= 0) {
         if (b.userData.type === "lava") {
           respawnPlayer();
           break;
