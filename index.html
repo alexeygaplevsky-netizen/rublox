@@ -607,7 +607,6 @@ async function publishCurrentMap() {
   }
 }
 window.publishCurrentMap = publishCurrentMap;
-
 async function loadCommunityMaps() {
   const list = document.getElementById('gamesList');
   list.innerHTML = 'Загрузка...';
@@ -622,15 +621,22 @@ async function loadCommunityMaps() {
       return;
     }
 
-    Object.values(data).reverse().forEach(item => {
-      if (!item) return;
+    // --- ВОТ СЮДА ДОБАВЛЯЕТСЯ ФИЛЬТРАЦИЯ ПУСТЫХ КАРТ ---
+    const validGames = Object.values(data).filter(item => item && item.blocks && item.blocks.length > 0);
+
+    if (validGames.length === 0) {
+      list.innerHTML = 'Пока нет опубликованных карт.';
+      return;
+    }
+
+    validGames.reverse().forEach(item => {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:8px 12px;border-radius:8px;';
 
       const label = document.createElement('span');
       label.innerHTML = '🎮 <b></b> ';
       label.querySelector('b').textContent = item.title || 'Без названия';
-      label.append(`(${(item.blocks || []).length} бл.)`);
+      label.append(`(${item.blocks.length} бл.)`);
 
       const playBtn = document.createElement('button');
       playBtn.className = 'btn play';
@@ -649,6 +655,7 @@ async function loadCommunityMaps() {
     list.innerHTML = 'Ошибка загрузки карт.';
   }
 }
+
 
 window.publishCurrentMap = publishCurrentMap;
 
